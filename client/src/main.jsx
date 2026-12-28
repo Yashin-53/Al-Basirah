@@ -4,6 +4,7 @@ import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useLocation } fr
 import { api } from './api';
 import Home from './views/Home';
 import PostView from './views/PostView';
+import FolderView from './views/FolderView';
 import Editor from './views/Editor';
 import { Login, Register, Profile } from './views/Account';
 import Admin from './views/Admin';
@@ -100,6 +101,7 @@ function App() {
           <Routes>
             <Route path="/" element={<Home />} />
             <Route path="/post/:id" element={<PostView />} />
+            <Route path="/folder/:id" element={<FolderView />} />
             <Route path="/write" element={need(<Editor />)} />
             <Route path="/edit/:id" element={need(<Editor />)} />
             <Route path="/login" element={user ? <Navigate to="/" /> : <Login />} />
@@ -116,7 +118,7 @@ function App() {
               <div className="sheet-handle" />
               <h2 id="sheet-title">{dialog.title}</h2>
               {dialog.message && <p>{dialog.message}</p>}
-              {dialog.type === 'prompt' && <input autoFocus aria-label={dialog.inputLabel || 'Value'} value={dialogValue} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setDialogValue(e.target.value)} />}
+              {dialog.type === 'prompt' && <input autoFocus dir="auto" maxLength={dialog.maxLength} aria-label={dialog.inputLabel || 'Value'} value={dialogValue} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setDialogValue(e.target.value)} />}
               <div className="sheet-actions">
                 <button type="button" className="btn" onClick={() => finishDialog(false)}>{dialog.cancelLabel || 'Cancel'}</button>
                 <button type="submit" className="btn gold">{dialog.confirmLabel || 'Continue'}</button>

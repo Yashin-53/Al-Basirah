@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Writable } from 'node:stream';
 import { v2 as cloudinary } from 'cloudinary';
 import Post from '../models/Post.js';
+import Folder from '../models/Folder.js';
 import User from '../models/User.js';
 import { create, remove, update } from '../controllers/postController.js';
 import { removeUser } from '../controllers/adminController.js';
@@ -117,6 +118,7 @@ test('admin user deletion removes photos from all their articles', async (t) => 
   t.mock.method(Post, 'find', async () => [{ images: [photo('author-photo')] }]);
   t.mock.method(Post, 'deleteMany', async () => {});
   t.mock.method(Post, 'updateMany', async () => {});
+  t.mock.method(Folder, 'deleteMany', async () => {});
 
   const res = response();
   await removeUser(request(), res);

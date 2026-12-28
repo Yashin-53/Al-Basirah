@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getNames } from 'country-list';
 import { api } from '../api';
-import { useAuth } from '../main';
+import { useAuth, useFeedback } from '../main';
 import PostCard from '../components/PostCard';
 
 const countries = getNames().sort();
@@ -76,14 +76,47 @@ export function Register() {
 
 export function Profile() {
   const { user, setUser, signOut } = useAuth();
-  const [posts, setPosts] = useState([]);
+  const { dialog } = useFeedback();
+  const [folders, setFolders] = useState([]);
+  const [noFolderCount, setNoFolderCount] = useState(0);
   const [tab, setTab] = useState('articles');
   const [error, setError] = useState('');
+  const [folderError, setFolderError] = useState('');
   const [loading, setLoading] = useState(true);
+  const [refresh, setRefresh] = useState(0);
   useEffect(() => {
-    api(`/posts?author=${user._id}`).then((r) => setPosts(r.posts)).catch((e) => setError(e.message)).finally(() => setLoading(false));
-  }, [user._id]);
+    api(`/users/${user._id}/folders`).then((data) => {
+      setFolders(data.folders);
+      setNoFolderCount(data.noFolderCount);
+    }).catch((e) => setError(e.message)).finally(() => setLoading(false));
+  }, [user._id, refresh]);
   const initials = user.name?.trim().split(/\s+/).slice(0, 2).map((name) => name[0]).join('').toUpperCase();
+  const createFolder = async () => {
+    const name = await dialog({ type: 'prompt', title: 'New folder', message: 'Choose a name up to 50 characters.', inputLabel: 'Folder name', maxLength: 50, confirmLabel: 'Create' });
+    if (name === null) return;
+    try {
+      await api(`/users/${user._id}/folders`, 'POST', { name });
+      setFolderError('');
+      setRefresh((n) => n + 1);
+    } catch (e) { setFolderError(e.message); }
+  };
+  const renameFolder = async (folder) => {
+    const name = await dialog({ type: 'prompt', title: 'Rename folder', value: folder.name, inputLabel: 'Folder name', maxLength: 50, confirmLabel: 'Save' });
+    if (name === null) return;
+    try {
+      await api(`/folders/${folder._id}`, 'PUT', { name });
+      setFolderError('');
+      setRefresh((n) => n + 1);
+    } catch (e) { setFolderError(e.message); }
+  };
+  const deleteFolder = async (folder) => {
+    if (!await dialog({ title: `Delete “${folder.name}”?`, message: 'Articles will stay published and move to No folder.', confirmLabel: 'Delete' })) return;
+    try {
+      await api(`/folders/${folder._id}`, 'DELETE');
+      setFolderError('');
+      setRefresh((n) => n + 1);
+    } catch (e) { setFolderError(e.message); }
+  };
 
   return (
     <section className="profile-page">
@@ -103,12 +136,51 @@ export function Profile() {
         </Form>
       ) : (
         <section role="tabpanel" aria-label="My articles">
-          {error && <p className="error" role="alert">Unable to load your articles: {error}</p>}
-          {loading && <div className="skeleton skeleton-card" aria-label="Loading articles" />}
-          {!loading && !error && posts.map((p) => <PostCard key={p._id} post={p} />)}
-          {!loading && !error && !posts.length && <div className="empty-state"><h2>Your writing begins here</h2><p>You have not written any articles yet. <Link to="/write">Write your first one</Link>.</p></div>}
+          <div className="folder-heading"><h2>My folders</h2><button className="btn" onClick={createFolder}>+ New folder</button></div>
+          {error && <p className="error" role="alert">Unable to load your folders: {error}</p>}
+          {folderError && <p className="error" role="alert">{folderError}</p>}
+          {loading && <div className="skeleton skeleton-card" aria-label="Loading folders" />}
+          {!loading && !error && <>
+            {folders.map((folder) => <section className="folder-group" key={folder._id}>
+              <div className="folder-group-heading"><h3 dir="auto">{folder.name} <span>({folder.articleCount})</span></h3><div className="actions"><button className="link" onClick={() => renameFolder(folder)}>Rename</button><button className="link danger-link" onClick={() => deleteFolder(folder)}>Delete</button></div></div>
+              <FolderArticles key={`${folder._id}-${refresh}`} owner={user._id} folderId={folder._id} />
+            </section>)}
+            <section className="folder-group">
+              <div className="folder-group-heading"><h3>No folder <span>({noFolderCount})</span></h3></div>
+              <FolderArticles key={`none-${refresh}`} owner={user._id} folderId="none" />
+            </section>
+          </>}
         </section>
       )}
     </section>
   );
+}
+
+function FolderArticles({ owner, folderId }) {
+  const [posts, setPosts] = useState([]);
+  const [page, setPage] = useState(1);
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    api('/posts?' + new URLSearchParams({ author: owner, folder: folderId, page }))
+      .then((data) => {
+        if (!active) return;
+        setPosts((old) => page === 1 ? data.posts : [...old, ...data.posts]);
+        setMore(data.more);
+        setError('');
+      })
+      .catch((e) => active && setError(e.message))
+      .finally(() => active && setLoading(false));
+    return () => { active = false; };
+  }, [owner, folderId, page]);
+  return <>
+    {error && <p className="error">Unable to load articles: {error}</p>}
+    {loading && page === 1 && <div className="skeleton skeleton-card" aria-label="Loading articles" />}
+    {!loading && !error && !posts.length && <p className="muted">No articles in this folder yet.</p>}
+    {posts.map((post) => <PostCard key={post._id} post={post} />)}
+    {more && <button className="btn" onClick={() => setPage((n) => n + 1)}>Show more</button>}
+  </>;
 }

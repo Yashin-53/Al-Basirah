@@ -1,4 +1,5 @@
 import Post from '../models/Post.js';
+import Folder from '../models/Folder.js';
 import { deletePhotos, uploadPhotos } from '../services/cloudinary.js';
 
 const author = 'name username country';
@@ -11,8 +12,19 @@ const fields = (body) => ({
   references: JSON.parse(body.references || '[]').filter((r) => r.text || r.link),
 });
 
+async function postFolder(value, owner) {
+  if (!value) return null;
+  const folder = await Folder.findOne({ _id: value, owner });
+  if (!folder) {
+    const error = new Error('Folder must belong to the article author');
+    error.status = 400;
+    throw error;
+  }
+  return folder._id;
+}
+
 export async function list(req, res) {
-  const { q, language, author: by } = req.query;
+  const { q, language, author: by, folder, exclude } = req.query;
   const filter = {};
   if (q) {
     const text = new RegExp(String(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -20,19 +32,23 @@ export async function list(req, res) {
   }
   if (language) filter.language = String(language);
   if (by) filter.author = String(by);
+  if (exclude) filter._id = { $ne: String(exclude) };
+  if (folder === 'none') filter.folder = null;
+  else if (folder) filter.folder = String(folder);
   const page = Math.max(1, Number(req.query.page) || 1);
-  const posts = await Post.find(filter).sort('-createdAt').skip((page - 1) * 10).limit(11).populate('author', author).lean();
+  const posts = await Post.find(filter).sort('-createdAt').skip((page - 1) * 10).limit(11).populate('author', author).populate('folder', 'name').lean();
   res.json({ posts: posts.slice(0, 10), more: posts.length > 10 });
 }
 
 export async function get(req, res) {
-  const post = await Post.findById(req.params.id).populate('author', author).populate('comments.user', author);
+  const post = await Post.findById(req.params.id).populate('author', author).populate('folder', 'name owner').populate('comments.user', author);
   if (!post) return deny(res, 404, 'Article not found');
   res.json(post);
 }
 
 export async function create(req, res) {
   const values = fields(req.body);
+  values.folder = await postFolder(req.body.folder, req.user._id);
   const images = await uploadPhotos(req.files);
   let post;
   try {
@@ -52,6 +68,7 @@ export async function update(req, res) {
   const values = fields(req.body);
   const post = await Post.findById(req.params.id);
   if (!post || !canEdit(req.user, post.author)) return deny(res);
+  if (req.body.folder !== undefined) values.folder = await postFolder(req.body.folder, post.author);
 
   const added = await uploadPhotos(req.files);
   const old = [...post.images];

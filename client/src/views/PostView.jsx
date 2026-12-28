@@ -37,6 +37,7 @@ export default function PostView() {
     <article className="reading-column">
       <p className="eyebrow">{post.language} · {date(post.createdAt)}</p>
       <h1 dir="auto" className="article-title">{post.title}</h1>
+      {post.folder && <p className="article-folder">Folder: <Link dir="auto" to={`/folder/${post.folder._id}?exclude=${post._id}`}>{post.folder.name}</Link></p>}
       <div className="author-row">
         <span className="avatar" aria-hidden="true">{post.author?.name?.trim().split(/\s+/).slice(0, 2).map((name) => name[0]).join('').toUpperCase()}</span>
         <div><strong>{post.author?.name}</strong><span>{post.author?.country}</span></div>

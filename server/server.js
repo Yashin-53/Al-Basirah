@@ -23,7 +23,7 @@ if (fs.existsSync(dist)) {
 }
 
 app.use((err, req, res, next) => {
-  if (err.code === 11000) return res.status(400).json({ message: 'Username is already taken' });
+  if (err.code === 11000) return res.status(400).json({ message: err.keyPattern?.owner ? 'Folder name already exists' : 'Username is already taken' });
   const known = ['ValidationError', 'CastError', 'MulterError'].includes(err.name);
   const status = err.status || (known ? 400 : 500);
   if (status === 500) console.error(err);

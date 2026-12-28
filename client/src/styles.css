@@ -240,6 +240,20 @@ label > :is(input, select, textarea) { margin-block-start: 6px; font-weight: 400
 .profile-tabs button { min-height: 48px; padding: 8px 16px; color: var(--muted); background: transparent; border: 0; border-block-end: 3px solid transparent; font: inherit; font-weight: 600; cursor: pointer; }
 .profile-tabs button.selected { color: var(--lapis); border-block-end-color: var(--gold); }
 .profile-page [role="tabpanel"] .account-form { margin-block-start: 0; }
+.folder-heading, .folder-group-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.folder-heading { margin-block: 4px 14px; }
+.folder-heading h2, .folder-group-heading h3 { margin: 0; }
+.folder-group { margin-block: 14px 24px; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.folder-group-heading { border-block-end: 1px solid var(--line); padding-block-end: 8px; }
+.folder-group-heading h3 { min-width: 0; overflow-wrap: anywhere; }
+.folder-group-heading h3 span { color: var(--muted); font: 600 .85rem/1.4 system-ui, sans-serif; }
+.folder-group .actions { margin: 0; gap: 2px; }
+.danger-link { color: var(--red); }
+.folder-group .item:last-of-type { border-block-end: 0; }
+.article-folder { margin-block: -6px 16px; color: var(--muted); font-size: .9rem; }
+.article-folder a { display: inline-block; max-width: 100%; overflow-wrap: anywhere; font-weight: 700; }
+.folder-view { width: min(100%, 720px); margin-inline: auto; }
+.folder-view h1 { overflow-wrap: anywhere; }
 .admin-page { width: min(100%, 900px); margin-inline: auto; }
 .admin-page h1 { margin-block-end: 18px; }
 .admin-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block-end: 12px; }

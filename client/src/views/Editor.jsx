@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { api, languages } from '../api';
-import { useFeedback } from '../main';
+import { useAuth, useFeedback } from '../main';
 
 const empty = { title: '', description: '', language: 'English', references: [] };
 
@@ -15,6 +15,8 @@ export default function Editor() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
+  const [folders, setFolders] = useState([]);
+  const { user } = useAuth();
   const { dialog } = useFeedback();
   const previews = useMemo(() => files.map((file) => ({ file, url: URL.createObjectURL(file) })), [files]);
 
@@ -35,6 +37,15 @@ export default function Editor() {
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   }, [id]);
+  const folderOwner = post.author?._id || post.author || user?._id;
+  useEffect(() => {
+    if (!folderOwner) return;
+    let active = true;
+    api(`/users/${folderOwner}/folders`)
+      .then((data) => active && setFolders(data.folders))
+      .catch((e) => active && setError(e.message));
+    return () => { active = false; };
+  }, [folderOwner]);
   useEffect(() => {
     if (box.current) {
       box.current.style.height = 'auto';
@@ -86,12 +97,23 @@ export default function Editor() {
     setFiles(files.filter((_, i) => i !== index));
     if (fileInput.current) fileInput.current.value = '';
   };
+  const createFolder = async () => {
+    const name = await dialog({ type: 'prompt', title: 'New folder', message: 'Choose a name up to 50 characters.', inputLabel: 'Folder name', maxLength: 50, confirmLabel: 'Create' });
+    if (name === null) return;
+    try {
+      const folder = await api(`/users/${folderOwner}/folders`, 'POST', { name });
+      setFolders((old) => [...old, folder].sort((a, b) => a.name.localeCompare(b.name)));
+      set('folder', folder._id);
+      setError('');
+    } catch (e) { setError(e.message); }
+  };
 
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
     const form = new FormData();
     ['title', 'description', 'language'].forEach((k) => form.append(k, post[k]));
+    form.append('folder', post.folder?._id || post.folder || '');
     form.append('references', JSON.stringify(post.references));
     files.forEach((f) => form.append('images', f));
     try {
@@ -112,6 +134,13 @@ export default function Editor() {
       <label>Language
         <select value={post.language} onChange={(e) => set('language', e.target.value)}>
           {languages.map((l) => <option key={l}>{l}</option>)}
+        </select>
+      </label>
+      <label>Folder
+        <select dir="auto" value={post.folder?._id || post.folder || ''} onChange={(e) => e.target.value === '__new' ? createFolder() : set('folder', e.target.value)}>
+          <option value="">No folder</option>
+          {folders.map((folder) => <option dir="auto" key={folder._id} value={folder._id}>{folder.name}</option>)}
+          <option value="__new">+ New folder</option>
         </select>
       </label>
       <div className="editor-body">
